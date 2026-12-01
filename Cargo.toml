@@ -13,3 +13,10 @@ humantime = "2.3.0"
 log = "0.4.29"
 url = "2.5.9"
 ureq = { version = "3.5.2", default-features = false, features = ["rustls", "multipart"]}
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
