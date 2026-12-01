@@ -7,8 +7,9 @@ use anyhow::{Context, Ok, Result};
 use clap::{Parser, ValueEnum};
 use clap_verbosity_flag::{InfoLevel, Verbosity};
 
-use reqwest::Url;
-use reqwest::blocking::{Client, multipart};
+use ureq::Agent;
+use ureq::unversioned::multipart;
+use url::Url;
 
 use bytes::Bytes;
 
@@ -111,7 +112,7 @@ fn list_media_files(dirpath: impl AsRef<Path>, out_format: &Output) -> Result<Ve
 
 const ASR_ENDPOINT: &str = "/asr";
 
-fn transcribe_file(http_client: &Client, filepath: &Path, args: &Args) -> Result<Bytes> {
+fn transcribe_file(http_client: &Agent, filepath: &Path, args: &Args) -> Result<Bytes> {
     let url = Url::parse(&args.host)?.join(ASR_ENDPOINT)?;
 
     let mut params = vec![
@@ -130,17 +131,15 @@ fn transcribe_file(http_client: &Client, filepath: &Path, args: &Args) -> Result
 
     let form = multipart::Form::new().part(
         "audio_file",
-        multipart::Part::bytes(input_data).file_name("afile"),
+        multipart::Part::bytes(&input_data).file_name("afile"),
     );
 
     let response = http_client
-        .post(url)
-        .query(&params)
-        .multipart(form)
-        .timeout(args.timeout)
-        .send()?
-        .error_for_status()?;
-    Ok(response.bytes()?)
+        .post(url.as_str())
+        .query_pairs(params)
+        .send(form)?;
+
+    Ok(Bytes::from(response.into_body().read_to_vec()?))
 }
 
 fn save_file(path: &Path, data: &Bytes, out_format: &Output) -> Result<String> {
@@ -163,7 +162,11 @@ fn main() -> Result<()> {
     let media_files_len = media_files.len();
     log::info!("Number of media files to process: {}", media_files_len);
 
-    let http_client = Client::new();
+    let http_client: Agent = Agent::config_builder()
+        .timeout_global(Some(args.timeout))
+        .build()
+        .into();
+
     for (idx, filepath) in media_files.iter().enumerate() {
         let file_processing_start = Instant::now();
         log::info!(

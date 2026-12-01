@@ -1,6 +1,6 @@
 [package]
 name = "local-speech-recog"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 
 [dependencies]
@@ -11,4 +11,5 @@ clap-verbosity-flag = "3.0.4"
 env_logger = "0.11.10"
 humantime = "2.3.0"
 log = "0.4.29"
-reqwest = { version = "0.13.3", features = ["blocking", "multipart", "query"] }
+url = "2.5.9"
+ureq = { version = "3.5.2", default-features = false, features = ["rustls", "multipart"]}
